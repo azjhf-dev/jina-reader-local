@@ -1,3 +1,9 @@
+> **Fork note (azjhf-dev, 2026-12-06):** local test fork, pinned to upstream jina-ai/reader
+> commit `a9c8d46c1e4f8a2f4a4fe19e0f154c115d2aa974` (v0.5.0). See [PIN.md](PIN.md) for the pin,
+> supply-chain notes and run steps, [local-test/](local-test/) for the 61-URL bot-detection
+> test rig, and [docs/dsh-test-prompt.md](docs/dsh-test-prompt.md) for the ready-to-run test
+> prompt. Branch `local-test-v0.5.0` adds those files only; no upstream code changed.
+
 # Reader
 
 [![codecov](https://codecov.io/gh/jina-ai/reader/branch/main/graph/badge.svg)](https://codecov.io/gh/jina-ai/reader)
