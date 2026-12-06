@@ -25,6 +25,7 @@ import { OutputServerEventStream } from '../lib/transform-server-event-stream';
 import { PageSnapshot, PuppeteerControl, ScrappingOptions } from '../services/puppeteer';
 import { JSDomControl } from '../services/jsdom';
 import { FormattedPage, FormattedPageDto, md5Hasher, SnapshotFormatter } from '../services/snapshot-formatter';
+import { blobLooksLikeAnubisChallenge, linkPreviewHeaders } from '../services/anubis-fallback';
 import { CurlControl, CURLScrappingOptions, REDIRECTION_CODES } from '../services/curl';
 import { LmControl } from '../services/lm';
 import { tryDecodeURIComponent } from '../utils/misc';
@@ -1083,6 +1084,13 @@ export class CrawlerHost extends RPCHost {
             if (!sideLoaded?.file) {
                 throw new AssertionFailureError(`Remote server did not return a body: ${urlToCrawl}`);
             }
+            if (await blobLooksLikeAnubisChallenge(sideLoaded.file)) {
+                const salvaged = await this.anubisLinkPreviewFallback(urlToCrawl, equivalentOpts);
+                if (salvaged) {
+                    yield this.jsdomControl.narrowSnapshot(salvaged, crawlOpts);
+                    return;
+                }
+            }
             crawlOpts.sideLoad ??= sideLoaded.sideLoadOpts;
             const draftSnapshot = await this.createSnapshotFromBlob(equivalentOpts, sideLoaded.finalURL, sideLoaded.file, sideLoaded.contentType, sideLoaded.fileName);
             draftSnapshot.status = sideLoaded.status;
@@ -1131,6 +1139,13 @@ export class CrawlerHost extends RPCHost {
                     });
                 if (!sideLoaded.file) {
                     throw new ServiceBadAttemptError(`Remote server did not return a body: ${urlToCrawl}`);
+                }
+                if (await blobLooksLikeAnubisChallenge(sideLoaded.file)) {
+                    const salvaged = await this.anubisLinkPreviewFallback(urlToCrawl, altOpts);
+                    if (salvaged) {
+                        yield this.jsdomControl.narrowSnapshot(salvaged, crawlOpts);
+                        return;
+                    }
                 }
                 const draftSnapshot = await this.createSnapshotFromBlob(
                     altOpts,
@@ -1285,6 +1300,38 @@ export class CrawlerHost extends RPCHost {
                 return;
             }
             throw err;
+        }
+    }
+
+    /**
+     * Best-of-both: the page is an Anubis challenge, so refetch once as a link-preview bot
+     * (see services/anubis-fallback.ts). Returns a snapshot only if the result is real content.
+     */
+    protected async anubisLinkPreviewFallback(urlToCrawl: URL, opts: ExtraScrappingOptions): Promise<PageSnapshot | undefined> {
+        try {
+            const loaded = await this.curlControl.sideLoadBlob(urlToCrawl, {
+                ...opts,
+                bareHeaders: linkPreviewHeaders(),
+                cookies: undefined,
+                proxyUrl: opts.proxyUrl,
+            } as CURLScrappingOptions);
+            if (loaded.status !== 200 || !loaded.file || await blobLooksLikeAnubisChallenge(loaded.file)) {
+                this.logger.warn(`Anubis link-preview fallback did not get through`, { href: urlToCrawl.href, status: loaded.status });
+
+                return undefined;
+            }
+            const snapshot = await this.createSnapshotFromBlob(opts, loaded.finalURL, loaded.file, loaded.contentType, loaded.fileName);
+            snapshot.status = loaded.status;
+            snapshot.statusText = loaded.statusText;
+            snapshot.lastModified = loaded.headers?.['Last-Modified'] || loaded.headers?.['last-modified'];
+            snapshot.geolocation = opts?.countryHint;
+            this.logger.info(`Anubis link-preview fallback worked`, { href: urlToCrawl.href });
+
+            return snapshot;
+        } catch (err: any) {
+            this.logger.warn(`Anubis link-preview fallback failed`, { err: marshalErrorLike(err), href: urlToCrawl.href });
+
+            return undefined;
         }
     }
 

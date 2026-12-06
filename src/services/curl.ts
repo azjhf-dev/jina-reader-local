@@ -22,6 +22,8 @@ export interface CURLScrappingOptions<T = any> extends ScrappingOptions<T> {
     method?: string;
     body?: string | Buffer;
     maxSize?: number;
+    /** Send exactly these headers (no Chrome client hints). Used by the Anubis link-preview fallback. */
+    bareHeaders?: Record<string, string>;
 }
 
 export const REDIRECTION_CODES = new Set([301, 302, 303, 307, 308]);
@@ -188,7 +190,15 @@ export class CurlControl extends AsyncService {
                 headersToSet['user-agent'] ??= crawlOpts.overrideUserAgent;
             }
 
-            this.curlImpersonateHeader(curl, headersToSet);
+            if (crawlOpts?.bareHeaders) {
+                const bare = { ...crawlOpts.bareHeaders };
+                if (headersToSet.cookie) {
+                    bare['Cookie'] = headersToSet.cookie;
+                }
+                curl.setOpt(Curl.option.HTTPHEADER, Object.entries(bare).map(([k, v]) => `${k}: ${v}`));
+            } else {
+                this.curlImpersonateHeader(curl, headersToSet);
+            }
 
             if (crawlOpts?.proxyUrl) {
                 const proxyUrlCopy = new URL(crawlOpts.proxyUrl);

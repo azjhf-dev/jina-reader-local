@@ -21,3 +21,9 @@ SHARP_SEARCH_PATH=/path/to/sharp-search python3 local-test/runner.py --mode shar
 
 The runner prints the egress IP; record whether it is a home or datacenter IP -
 scores differ between networks.
+
+Anubis fallback check (branch `build/best-of-both`, no Chrome needed, run after build):
+
+```sh
+node local-test/anubis-live-check.js   # expect 3/3
+```

@@ -1,3 +1,8 @@
+> **Best-of-both (branch `build/best-of-both`, 2026-12-06):** adds the Slackbot link-preview
+> fallback for Anubis bot walls, ported from Belluxx/sharp-search v1.2.0 (MIT, pinned via
+> azjhf-dev/sharp-search `sanitized-v1.2.0`). No new dependencies. Details, pins and home-box
+> test steps: [BEST-OF-BOTH.md](BEST-OF-BOTH.md).
+
 > **Fork note (azjhf-dev, 2026-12-06):** local test fork, pinned to upstream jina-ai/reader
 > commit `a9c8d46c1e4f8a2f4a4fe19e0f154c115d2aa974` (v0.5.0). See [PIN.md](PIN.md) for the pin,
 > supply-chain notes and run steps, [local-test/](local-test/) for the 61-URL bot-detection
